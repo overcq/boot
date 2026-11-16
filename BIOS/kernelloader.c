@@ -104,6 +104,7 @@ struct E_main_Z_kernel_data
 extern B E_acpi_S_pic_mode;
 extern P E_acpi_S_apic_content;
 extern N E_acpi_S_apic_content_l;
+extern B E_pci_S_kernel_found;
 //------------------------------------------------------------------------------
 extern struct E_interrupt_Z_gd S_gd;
 extern N S_gdt[], S_ldt[];
@@ -129,6 +130,25 @@ N E_main_S_pml4, E_main_S_start_end_address;
 void
 E_main_I_out_8( N16 port
 , N8 v
+){  __asm__ volatile (
+    "\n" "out   %0,%1"
+    :
+    : "a" (v), "d" (port)
+    );
+}
+N16
+E_main_I_in_16( N16 port
+){  N16 v;
+    __asm__ volatile (
+    "\n" "in    %1,%0"
+    : "=a" (v)
+    : "d" (port)
+    );
+    return v;
+}
+void
+E_main_I_out_16( N16 port
+, N16 v
 ){  __asm__ volatile (
     "\n" "out   %0,%1"
     :
@@ -1492,24 +1512,6 @@ main( struct E_main_Z_memory_map_entry *memory_map
     N memory_size = E_main_Q_memory_map_R_size();
     N loader_start_0 = E_simple_Z_n_I_align_down_to_v2( memory_size_0 / 2, E_mem_S_page_size );
     N loader_start_physical = (N)E_main_Z_p_I_to_physical( (P)loader_start_0 );
-    memory_map = E_main_Z_memory_table_S;
-    while( memory_map != (P)E_main_Z_memory_table_S_orig_end )
-    {   if( memory_map->type == E_main_Z_memory_table_Z_memory_type_S_boot_loader )
-        {   memory_map->size = E_main_S_boot_loader_orig_first_end - E_main_S_boot_loader_orig_start;
-            *--E_main_Z_memory_table_S = ( struct E_main_Z_memory_map_entry )
-            { E_main_S_boot_loader_orig_second_start
-            , E_main_S_boot_loader_orig_end - E_main_S_boot_loader_orig_second_start
-            , E_main_Z_memory_table_Z_memory_type_S_boot_loader
-            };
-            break;
-        }
-        memory_map++;
-    }
-    *--E_main_Z_memory_table_S = ( struct E_main_Z_memory_map_entry ) // SMM
-    { E_main_S_boot_loader_orig_first_end
-    , E_main_S_boot_loader_orig_second_start - E_main_S_boot_loader_orig_first_end
-    , E_main_Z_memory_table_Z_memory_type_S_reserved
-    };
     E_main_Q_memory_map_I_sort_physical();
     E_main_Q_memory_map_I_join_physical();
     E_main_Q_memory_map_I_set_virtual( reserved_from_end );
@@ -1520,11 +1522,7 @@ main( struct E_main_Z_memory_map_entry *memory_map
     E_mem_Q_blk_I_copy( remap_jump, &E_remap_jump_I, ( Pc )&E_remap_jump_I_end - ( Pc )&E_remap_jump_I );
     E_mem_Q_blk_I_copy( (P)loader_start_0
     , (P)E_main_S_boot_loader_orig_start
-    , E_main_S_boot_loader_orig_first_end - E_main_S_boot_loader_orig_start
-    );
-    E_mem_Q_blk_I_copy( ( Pc )loader_start_0 + E_main_S_boot_loader_orig_second_start - E_main_S_boot_loader_orig_start
-    , (P)E_main_S_boot_loader_orig_second_start
-    , E_main_S_boot_loader_orig_end - E_main_S_boot_loader_orig_second_start
+    , E_main_S_boot_loader_orig_end - E_main_S_boot_loader_orig_start
     );
     E_main_Q_loader_I_relocate( loader_start_0, (N)E_main_S_kernel_args.boot_loader );
     remap_jump( E_main_S_pml4, (N)E_main_S_kernel_args.boot_loader - E_main_S_boot_loader_orig_start );
@@ -1588,7 +1586,9 @@ main( struct E_main_Z_memory_map_entry *memory_map
     );
     E_main_S_kernel_args.local_apic_address = E_main_Z_p_I_to_virtual( E_main_S_kernel_args.local_apic_address );
     r = E_pci_I_check_buses_1();
-    if( K_error(r) )
+    if( K_error(r)
+    || !E_pci_S_kernel_found
+    )
     {   __asm__ volatile (
         "\n" "cli"
         );

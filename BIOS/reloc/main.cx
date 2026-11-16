@@ -61,7 +61,7 @@ main(
     {   r = ~0;
         goto Error_0;
     }
-    int file = E_mem_Q_file_M( argv[1], yes, 0 );
+    I file = E_mem_Q_file_M( argv[1], yes, 0 );
     K(file)
     {   r = ~0;
         goto Error_0;
@@ -75,7 +75,7 @@ main(
     {   r = ~0;
         goto Error_1;
     }
-    int output = E_mem_Q_file_M( argv[2], no, 0 );
+    I output = E_mem_Q_file_M( argv[2], no, 0 );
     K(output)
     {   r = ~0;
         goto Error_1;
@@ -143,6 +143,7 @@ main(
                         break;
                   case 8: // R_X86_64_RELATIVE
                     {   rela_entry.offset -= E_main_S_boot_loader_start;
+                        rela_entry.addend -= E_main_S_boot_loader_start;
                         K( E_mem_Q_file_P_sl( output, (P)&rela_entry, sizeof( rela_entry )))
                         {   r = ~0;
                             goto Error_2;

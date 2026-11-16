@@ -179,7 +179,7 @@ E_mem_M(
     }else
     {   free_p[0].l = E_main_S_kernel_args.processor_start_page - E_mem_S_page_size;
         free_p[0].p = (P)E_mem_S_page_size;
-        free_p[1].l = E_mem_S_page_size + E_mem_S_page_size + E_main_S_boot_loader_orig_end - E_main_S_boot_loader_orig_second_start + E_main_S_boot_loader_orig_first_end - E_main_S_boot_loader_orig_start - ( E_main_S_kernel_args.processor_start_page + E_mem_S_page_size );
+        free_p[1].l = E_mem_S_page_size + E_mem_S_page_size + E_main_S_boot_loader_orig_end - E_main_S_boot_loader_orig_start - ( E_main_S_kernel_args.processor_start_page + E_mem_S_page_size );
         free_p[1].p = (P)( (N)E_main_S_kernel_args.processor_start_page + E_mem_S_page_size );
         free_p[2].l = memory_map_address - ( kernel_address + kernel_size );
         free_p[2].p = (P)( kernel_address + kernel_size );
@@ -1220,6 +1220,152 @@ E_mem_Q_blk_Z_single_memory_Q_table_M_from_free( N *allocated_or_table_i
     E_mem_Q_blk_Q_table_I_put_end();
     return p_1;
 }
+P
+E_mem_Q_blk_Z_single_memory_32_Q_table_M_from_free( N *allocated_or_table_i
+, N u
+, N n
+, P p // Adres uprzedniej zawartości lub 0, gdy brak.
+, N l // I rozmiar. Jeśli “p == 0”, to parametr ignorowany.
+, N l_rel
+, N align
+){  N l_1 = n * u;
+    Pc p_1;
+    if(n)
+    {   N l_align;
+        if( ~align )
+            l_align = align;
+        else
+            l_align = E_mem_Q_blk_I_default_align(u);
+        //TODO Dla dużych bloków najpierw szukać wolnego bloku mającego ten sam adres na stronie początkowej jak blok źródłowy, by można było 'remapować' wewnętrzne strony pamięci.
+        N l_ = ~0;
+        N i_found;
+        struct E_mem_Q_blk_Z_free *free_p = (P)E_main_S_kernel_args.mem_blk.allocated[ E_main_S_kernel_args.mem_blk.free_id ].p;
+        struct E_mem_Q_blk_Z_free free_p_;
+        N free_n = E_mem_Q_blk_Q_sys_table_R_last( E_main_S_kernel_args.mem_blk.free_id, (Pc)&free_p_.p - (Pc)&free_p_ ) + 1;
+        for_n( free_i, free_n ) // Szukanie najmniejszego wolnego bloku na całą tablicę na początku lub końcu.
+        {   Pc p_ = E_simple_Z_p_I_align_up_to_v2( free_p[ free_i ].p, l_align );
+            if( E_simple_T_add_overflow( p_ - free_p[ free_i ].p, l_1 )
+            || free_p[ free_i ].l < ( p_ - free_p[ free_i ].p ) + l_1
+            || free_p[ free_i ].l >= l_
+            )
+                continue;
+            struct E_main_Z_memory_map_entry *memory_map = E_main_Z_memory_table_S;
+            while( memory_map != (P)E_main_Z_memory_table_S_end )
+            {   if( (N)p_ >= memory_map->virtual_start
+                && (N)p_ < memory_map->virtual_start + memory_map->size
+                )
+                    break;
+                memory_map++;
+            }
+            if( memory_map->physical_start + l_1 > 0x100000000UL
+            || (N)p_ + l_1 > memory_map->virtual_start + memory_map->size
+            )
+            {   p_ = E_simple_Z_p_I_align_down_to_v2( free_p[ free_i ].p + free_p[ free_i ].l - l_1, l_align );
+                if( p_ < free_p[ free_i ].p )
+                    continue;
+                memory_map = E_main_Z_memory_table_S;
+                while( memory_map != (P)E_main_Z_memory_table_S_end )
+                {   if( (N)p_ >= memory_map->virtual_start
+                    && (N)p_ < memory_map->virtual_start + memory_map->size
+                    )
+                        break;
+                    memory_map++;
+                }
+                if( memory_map->physical_start + l_1 > 0x100000000UL
+                || (N)p_ + l_1 > memory_map->virtual_start + memory_map->size
+                )
+                    continue;
+            }
+            l_ = free_p[ free_i ].l;
+            i_found = free_i;
+            p_1 = p_;
+            if( l_ == ( p_ - free_p[ free_i ].p ) + l_1 )
+                break;
+        }
+        if( !~l_ )
+        {   for_n( free_i, free_n ) // Szukanie najmniejszego wolnego bloku na całą tablicę w środku.
+            {   Pc p_ = E_simple_Z_p_I_align_up_to_v2( free_p[ free_i ].p, l_align );
+                if( E_simple_T_add_overflow( p_1 - free_p[ free_i ].p, l_1 )
+                || free_p[ free_i ].l < ( p_1 - free_p[ free_i ].p ) + l_1
+                || free_p[ free_i ].l >= l_
+                )
+                    continue;
+                B b = no;
+                O{  struct E_main_Z_memory_map_entry *memory_map = E_main_Z_memory_table_S;
+                    while( memory_map != (P)E_main_Z_memory_table_S_end )
+                    {   if( (N)p_ >= memory_map->virtual_start
+                        && (N)p_ < memory_map->virtual_start + memory_map->size
+                        )
+                            break;
+                        memory_map++;
+                    }
+                    if( memory_map->physical_start + l_1 <= 0x100000000UL
+                    || (N)p_ + l_1 <= memory_map->virtual_start + memory_map->size
+                    )
+                        break;
+                    p_ = E_simple_Z_p_I_align_up_to_v2( memory_map->virtual_start + memory_map->size, l_align );;
+                    if( E_simple_T_add_overflow( p_ - free_p[ free_i ].p, l_1 )
+                    || free_p[ free_i ].l < ( p_ - free_p[ free_i ].p ) + l_1
+                    )
+                    {   b = yes;
+                        break;
+                    }
+                }
+                if(b)
+                    continue;
+                l_ = free_p[ free_i ].l;
+                i_found = free_i;
+                p_1 = p_;
+                if( l_ == ( p_ - free_p[ free_i ].p ) + l_1 )
+                    break;
+            }
+            if( !~l_ )
+                return 0;
+        }
+        Pc old_free_p = free_p[ i_found ].p;
+        free_p[ i_found ].l -= ( p_1 - old_free_p ) + l_1;
+        if( free_p[ i_found ].l )
+            free_p[ i_found ].p += ( p_1 - old_free_p ) + l_1;
+        else
+            E_mem_Q_blk_Q_sys_table_f_I_move_empty_entry( i_found );
+        if(p)
+            E_mem_Q_blk_I_copy( p_1 + l_rel, p, l );
+        E_main_S_kernel_args.mem_blk.allocated[ *allocated_or_table_i ].p = p_1;
+        *allocated_or_table_i = E_mem_Q_blk_Q_sys_table_a_I_sort_inserted( *allocated_or_table_i, ~0 );
+        E_mem_Q_blk_Q_table_I_put_begin( allocated_or_table_i );
+        if( p_1 - old_free_p )
+        {   E_mem_Q_blk_Q_table_I_put_before( E_main_S_kernel_args.mem_blk.free_id );
+            if( !~E_mem_Q_blk_Q_sys_table_f_P_put( E_main_S_kernel_args.mem_blk.free_id, (Pc)&free_p_.p - (Pc)&free_p_, (Pc)&free_p_.l - (Pc)&free_p_, old_free_p, p_1 - old_free_p ))
+            {   E_mem_Q_blk_Q_table_I_put_after( E_main_S_kernel_args.mem_blk.free_id );
+                E_mem_Q_blk_Q_table_I_put_end();
+                return (P)~0;
+            }
+            E_mem_Q_blk_Q_table_I_put_after( E_main_S_kernel_args.mem_blk.free_id );
+        }
+    }else
+    {   N allocated_i_sorted_pos;
+        if( !( p_1 = E_mem_Q_blk_M_new_0( &allocated_i_sorted_pos )))
+            return 0;
+        E_main_S_kernel_args.mem_blk.allocated[ *allocated_or_table_i ].p = p_1;
+        *allocated_or_table_i = E_mem_Q_blk_Q_sys_table_a_I_sort_inserted( *allocated_or_table_i, allocated_i_sorted_pos );
+        E_mem_Q_blk_Q_table_I_put_begin( allocated_or_table_i );
+    }
+    if( !p ) //NDFN Rozpoznanie niebezpośrednie, mimo że jednoznaczne w obecnej implementacji.
+        E_main_S_kernel_args.mem_blk.allocated[ *allocated_or_table_i ].u = u;
+    if(p)
+    {   E_mem_Q_blk_Q_table_I_put_before( E_main_S_kernel_args.mem_blk.free_id );
+        struct E_mem_Q_blk_Z_free free_p_;
+        if( !~E_mem_Q_blk_Q_sys_table_f_P_put( E_main_S_kernel_args.mem_blk.free_id, (Pc)&free_p_.p - (Pc)&free_p_, (Pc)&free_p_.l - (Pc)&free_p_, p, l ))
+        {   E_mem_Q_blk_Q_table_I_put_after( E_main_S_kernel_args.mem_blk.free_id );
+            E_mem_Q_blk_Q_table_I_put_end();
+            return (P)~0;
+        }
+        E_mem_Q_blk_Q_table_I_put_after( E_main_S_kernel_args.mem_blk.free_id );
+    }
+    E_main_S_kernel_args.mem_blk.allocated[ *allocated_or_table_i ].n = n;
+    E_mem_Q_blk_Q_table_I_put_end();
+    return p_1;
+}
 // Adresy puste znajdują się powyżej ostatniego adresu podstawowego bloku pamięci wirtualnej z wyjątkiem ewentualnie umieszczonej na końcu pamięci zarezerwowanej. Ewentualne dodatkowo ‘zmapowane’ powyżej tego bloku podstawowego bloki pamięci wirtualnej (np. stosy) mogą mieć ten sam adres jak adres pusty, ale z tymi adresami nie będzie przydzielanej pamięci.
 __attribute__ ((__malloc__))
 P
@@ -1331,6 +1477,41 @@ E_mem_Q_blk_Z_single_memory_M_align_tab(
     if( !~allocated_i )
         return (P)~0;
     N r = (N)E_mem_Q_blk_Z_single_memory_Q_table_M_from_free( &allocated_i, u, n, 0, 0, 0, align );
+    if( !~r
+    || !r
+    )
+        return (P)r;
+    P p = E_main_S_kernel_args.mem_blk.allocated[ allocated_i ].p;
+    return p;
+}
+P
+E_mem_Q_blk_Z_single_memory_32_M( N l
+){  return E_mem_Q_blk_Z_single_memory_32_M_tab( 1, l );
+}
+P
+E_mem_Q_blk_Z_single_memory_32_M_tab(
+  N u
+, N n
+){  return E_mem_Q_blk_Z_single_memory_32_M_align_tab( u, n, ~0 );
+}
+P
+E_mem_Q_blk_Z_single_memory_32_M_align( N l
+, N align
+){  return E_mem_Q_blk_Z_single_memory_32_M_align_tab( 1, l, align );
+}
+__attribute__ ((__malloc__))
+P
+E_mem_Q_blk_Z_single_memory_32_M_align_tab(
+  N u
+, N n
+, N align
+){  if( E_simple_T_multiply_overflow( n, u ))
+        return 0;
+    struct E_mem_Q_blk_Z_allocated allocated_p;
+    N allocated_i = E_mem_Q_blk_Q_sys_table_M_new_id( E_main_S_kernel_args.mem_blk.allocated_id, (Pc)&allocated_p.p - (Pc)&allocated_p, (Pc)&allocated_p.n - (Pc)&allocated_p, 0, 0 );
+    if( !~allocated_i )
+        return (P)~0;
+    N r = (N)E_mem_Q_blk_Z_single_memory_32_Q_table_M_from_free( &allocated_i, u, n, 0, 0, 0, align );
     if( !~r
     || !r
     )

@@ -467,8 +467,6 @@ struct __attribute__ (( __packed__ )) H_acpi_Z_wsmt
 #define E_mem_S_page_size                       0x1000
 #define E_main_S_boot_loader_orig_start         0x10000
 #define E_main_Z_memory_table_S_orig_end        0x7e000
-#define E_main_S_boot_loader_orig_first_end     0x30000
-#define E_main_S_boot_loader_orig_second_start  0x50000
 #define E_main_S_boot_loader_orig_end           0x80000
 //==============================================================================
 struct E_datetime_Z
@@ -595,6 +593,14 @@ struct E_mem_blk_Z
   B reserved_from_end;
 };
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+struct __attribute__ (( __packed__ )) E_uhci_Z_transfer_descriptor
+{ N32 link_pointer;
+  N32 control_status;
+  N32 token;
+  N32 buffer_pointer;
+  N32 reserved[4];
+};
+//~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 #define E_vga_S_background_color            0xdbdbdb
 #define E_vga_S_text_color                  0
 enum E_vga_Z_aa_pixel
@@ -704,6 +710,8 @@ void E_font_I_print_hex(N);
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 N32 E_interrupt_Q_io_apic_R( N8 );
 void E_interrupt_I_ipi_init( N32 );
+N8 E_interrupt_R_default_irq( N8, N8 );
+void E_interrupt_P_gsi( N8, E_interrupt_S_external_Z );
 N8 E_interrupt_R_gsi_next(void);
 N8 E_interrupt_R_free_external(void);
 N E_interrupt_M(void);
@@ -721,6 +729,10 @@ P E_mem_Q_blk_Z_single_memory_M(N);
 P E_mem_Q_blk_Z_single_memory_M_tab( N, N );
 P E_mem_Q_blk_Z_single_memory_M_align( N, N );
 P E_mem_Q_blk_Z_single_memory_M_align_tab( N, N, N );
+P E_mem_Q_blk_Z_single_memory_32_M(N);
+P E_mem_Q_blk_Z_single_memory_32_M_tab( N, N );
+P E_mem_Q_blk_Z_single_memory_32_M_align( N, N );
+P E_mem_Q_blk_Z_single_memory_32_M_align_tab( N, N, N );
 P E_mem_Q_blk_M_replace_tab( P, N, N );
 P E_mem_Q_blk_M_replace( P, N );
 P E_mem_Q_blk_M_split( P, N );
@@ -746,6 +758,7 @@ N E_ouxfs_Q_kernel_I_read( Pc );
 N E_pci_I_check_buses(void);
 N E_pci_I_check_buses_1(void);
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+void E_sata_I_interrupt(void);
 N E_sata_I_init( volatile struct E_sata_Z_memory * );
 void E_sata_Q_sata_ahci_I_wait_on_completion( N32 );
 N E_sata_Q_sata_ahci_I_read( N, N, P, N32 * );
@@ -846,6 +859,10 @@ void E_vga_I_set_pixel_aa( N32, N32, N32, F, N );
 void E_vga_I_draw_rect( N32, N32, N32, N32, N32 );
 void E_vga_I_fill_rect( N32, N32, N32, N32, N32 );
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+N16 E_main_I_in_16( N16 );
+void E_main_I_out_16( N16, N16 );
+N32 E_main_I_in_32( N16 );
+void E_main_I_out_32( N16, N32 );
 P E_main_Z_p_I_to_virtual(P);
 P E_main_Z_p_I_to_physical(P);
 /******************************************************************************/

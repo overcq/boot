@@ -47,7 +47,10 @@ run-qemu-bios:
     -device VGA,vgamem_mb=8 \
     -boot order=c,once=c \
     -drive media=disk,format=raw,file=disk.img,if=none,id=disc0 \
-    -device ahci,id=ahci0 -device ide-hd,drive=disc0,bus=ahci0.0
+    -device ahci,id=ahci0 -device ide-hd,drive=disc0,bus=ahci0.0 \
+    -drive media=disk,format=raw,file=disk.img,if=none,id=disc1 \
+    -device usb-ehci,id=ehci -device qemu-xhci,id=xhci \
+    -device usb-storage,bus=ehci.0,drive=disc1
 run-qemu-uefi:
 	qemu-system-x86_64 -machine q35 -cpu max -smp 24,cores=24 -m 128M,maxmem=128M \
     -drive if=pflash,format=raw,readonly=on,file=ovmf-code-x86_64.fd \

@@ -42,7 +42,7 @@ N64 E_ouxfs_S_file_uid;
 //------------------------------------------------------------------------------
 N
 E_ouxfs_Q_disk_M( N block_size
-){  Pc sector = M( block_size );
+){  Pc sector = E_mem_Q_blk_Z_single_memory_M( block_size );
     Kp(sector)
         return ~0;
     E_disc_S.partition.oux.sector_size = block_size;

@@ -286,6 +286,11 @@ E_interrupt_Q_io_apic_I_enable( N8 i
     E_interrupt_Q_io_apic_P_gsi( i, E_interrupt_Q_io_apic_J_gsi_v( 32 + E_interrupt_S_gsi_ex_n + i, 0, polarity, trigger_mode, 0 ));
 }
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+N8
+E_interrupt_R_default_irq( N8 device_i
+, N8 interrupt_pin
+){  return 17 + ( device_i + interrupt_pin ) % 4; //NDFN base pin
+}
 void
 E_interrupt_P_gsi( N8 irq
 , E_interrupt_S_external_Z proc

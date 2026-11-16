@@ -73,11 +73,7 @@ I_hlt:
     xor     %bx,%bx
     xor     %dh,%dh
     mov     $1,%cx
-0:  cmp     $0x5000,%si
-    jae     1f
-    cmp     $0x3000,%si
-    jnb     2f
-1:  mov     %si,%es
+0:  mov     %si,%es
     test    %di,%di
     jnz     2f
     pusha
@@ -120,12 +116,11 @@ I_hlt:
     pop     %cx
     mov     %ax,%ds
     mov     %ax,%es
-    jmp     0f
+    ljmp    $0x1000,$0
 #-------------------------------------------------------------------------------
 .org Q_offset_S_first_mbr_part_end
 .org Q_offset_S_second_mbr_part
 #-------------------------------------------------------------------------------
-0:  ljmp    $0x1000,$0
 Q_vga_I_putchar:
     mov     $0xe,%ah
     mov     $Q_vga_color_S_light_gray,%bx

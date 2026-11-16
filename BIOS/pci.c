@@ -340,10 +340,6 @@ struct __attribute__ (( __packed__ )) E_pci_Z_header_Z_bist
   N8 capable            :1;
 };
 //==============================================================================
-N32 E_main_I_in_32( N16 );
-void E_main_I_out_32( N16, N32 );
-void E_sata_I_interrupt(void);
-//==============================================================================
 extern E_interrupt_S_external_Z *E_interrupt_S_external;
 extern struct E_main_Z_kernel_args E_main_S_kernel_args;
 extern struct E_main_Z_memory_map_entry *E_main_Z_memory_table_S;
@@ -505,49 +501,49 @@ E_pci_I_check_device( N8 bus_i
     {   if( E_main_S_sata_ahci_n == J_a_R_n( E_main_S_sata_ahci_addresses ))
             return ~0;
         E_main_S_sata_ahci_addresses[ E_main_S_sata_ahci_n++ ] = E_pci_I_read( bus_i, device_i, function_i, 0x24 ) & ~0xf;
-    }
-    switch(ids)
-    { case 0x100f8086:
-        {   N8 offset = 0x10;
-            E_main_S_ethernet_address = E_pci_I_read( bus_i, device_i, function_i, offset );
-            if(( E_main_S_ethernet_address & 6 ) == 4 ) //NDFN Czy jest sens sprawdzać dla tego konkretnego urządzenia?
-            {   offset += sizeof( N32 );
-                E_main_S_ethernet_address |= ( N64 )E_pci_I_read( bus_i, device_i, function_i, offset ) << 32;
+    }else
+        switch(ids)
+        { case 0x100f8086:
+            {   N8 offset = 0x10;
+                E_main_S_ethernet_address = E_pci_I_read( bus_i, device_i, function_i, offset );
+                if(( E_main_S_ethernet_address & 6 ) == 4 ) //NDFN Czy jest sens sprawdzać dla tego konkretnego urządzenia?
+                {   offset += sizeof( N32 );
+                    E_main_S_ethernet_address |= ( N64 )E_pci_I_read( bus_i, device_i, function_i, offset ) << 32;
+                }
+                E_main_S_ethernet_address &= ~0xf;
+                offset += sizeof( N32 );
+                E_main_S_ethernet_eeprom_address = E_pci_I_read( bus_i, device_i, function_i, offset );
+                if(( E_main_S_ethernet_eeprom_address & 6 ) == 4 ) //NDFN Czy jest sens sprawdzać dla tego konkretnego urządzenia?
+                {   offset += sizeof( N32 );
+                    E_main_S_ethernet_eeprom_address |= ( N64 )E_pci_I_read( bus_i, device_i, function_i, offset ) << 32;
+                }
+                E_main_S_ethernet_eeprom_address &= ~0xf;
+                break;
             }
-            E_main_S_ethernet_address &= ~0xf;
-            offset += sizeof( N32 );
-            E_main_S_ethernet_eeprom_address = E_pci_I_read( bus_i, device_i, function_i, offset );
-            if(( E_main_S_ethernet_eeprom_address & 6 ) == 4 ) //NDFN Czy jest sens sprawdzać dla tego konkretnego urządzenia?
-            {   offset += sizeof( N32 );
-                E_main_S_ethernet_eeprom_address |= ( N64 )E_pci_I_read( bus_i, device_i, function_i, offset ) << 32;
+          case 0x1e598086:
+            {   *--E_main_Z_memory_table_S = ( struct E_main_Z_memory_map_entry )
+                { 0xfed80000
+                , 0x10000
+                , E_main_Z_memory_table_Z_memory_type_S_reserved
+                };
+                *--E_main_Z_memory_table_S = ( struct E_main_Z_memory_map_entry )
+                { 0xfeda0000
+                , 0x20000
+                , E_main_Z_memory_table_Z_memory_type_S_reserved
+                };
+                *--E_main_Z_memory_table_S = ( struct E_main_Z_memory_map_entry )
+                { 0xff000000
+                , 0x1000000
+                , E_main_Z_memory_table_Z_memory_type_S_reserved
+                };
+                //*--E_main_Z_memory_table_S = ( struct E_main_Z_memory_map_entry )
+                //{ 0xfed40000
+                //, 0x5000
+                //, E_main_Z_memory_table_Z_memory_type_S_reserved
+                //};
+                break;
             }
-            E_main_S_ethernet_eeprom_address &= ~0xf;
-            break;
         }
-      case 0x1e598086:
-        {   *--E_main_Z_memory_table_S = ( struct E_main_Z_memory_map_entry )
-            { 0xfed80000
-            , 0x10000
-            , E_main_Z_memory_table_Z_memory_type_S_reserved
-            };
-            *--E_main_Z_memory_table_S = ( struct E_main_Z_memory_map_entry )
-            { 0xfeda0000
-            , 0x20000
-            , E_main_Z_memory_table_Z_memory_type_S_reserved
-            };
-            *--E_main_Z_memory_table_S = ( struct E_main_Z_memory_map_entry )
-            { 0xff000000
-            , 0x1000000
-            , E_main_Z_memory_table_Z_memory_type_S_reserved
-            };
-            //*--E_main_Z_memory_table_S = ( struct E_main_Z_memory_map_entry )
-            //{ 0xfed40000
-            //, 0x5000
-            //, E_main_Z_memory_table_Z_memory_type_S_reserved
-            //};
-            break;
-        }
-    }
     return 0;
 }
 N
@@ -637,69 +633,76 @@ E_pci_I_check_device_1( N8 bus_i
 , N8 device_i
 , N8 function_i
 , N32 ids
-){  N32 rev_prog_sub_class = E_pci_I_read( bus_i, device_i, function_i, 8 );
-    N8 class = rev_prog_sub_class >> 24;
-    N8 subclass = ( rev_prog_sub_class >> 16 ) & 0xff;
-    if( class == E_pci_Z_header_Z_class_S_mass_storage
-    && subclass == E_pci_Z_header_Z_subclass_mass_storage_S_sata
-    && !E_pci_S_kernel_found
-    )
-    {   N32 bist_24 = E_pci_I_read( bus_i, device_i, function_i, 0xc );
-        struct E_pci_Z_header_Z_bist *bist = ( struct E_pci_Z_header_Z_bist * )(( N8 * )&bist_24 + 3 );
-        if( bist->capable )
-        {   while( bist->start )
-            {   __asm__ volatile (
-                "\n" "pause"
-                );
-                bist_24 = E_pci_I_read( bus_i, device_i, function_i, 0xc );
-                bist = ( struct E_pci_Z_header_Z_bist * )(( N8 * )&bist_24 + 3 );
-            }
-            if( bist->completion_code )
-                return 0;
-        }
-        N32 command_status = E_pci_I_read( bus_i, device_i, function_i, 4 );
-        if( command_status & (( 1 << 4 ) << 16 )) // Jest wskaźnik do New Capabilities.
-        {   B interrupt_set = no;
-            N8 cap_pointer = E_pci_I_read( bus_i, device_i, function_i, 0x34 ) & 0xfc;
-            while( cap_pointer )
-            {   N32 n_0 = E_pci_I_read( bus_i, device_i, function_i, cap_pointer );
-                switch( n_0 & 0xff )
-                { case 5: // MSI
-                    {   N8 interrupt = E_interrupt_R_free_external();
-                        if( !~interrupt )
-                            return ~0;
-                        N64 address = (N)E_main_Z_p_I_to_physical( E_main_S_kernel_args.local_apic_address );
-                        E_pci_I_write( bus_i, device_i, function_i, cap_pointer, n_0 & ~((( 7 << 4 ) | ( 1 << 0 )) << 16 )); // Wyłącza MSI i ustawia 1 wektor,
-                        N8 mask_offset;
-                        if( n_0 & (( 1 << 7 ) << 16 )) // 64‐bit address
-                        {   E_pci_I_write( bus_i, device_i, function_i, cap_pointer + 4, address & 0xffffffff );
-                            E_pci_I_write( bus_i, device_i, function_i, cap_pointer + 8, address >> 32 );
-                            E_pci_I_write( bus_i, device_i, function_i, cap_pointer + 0xc, 32 + interrupt );
-                            mask_offset = 0x10;
-                        }else
-                        {   E_pci_I_write( bus_i, device_i, function_i, cap_pointer + 4, address );
-                            E_pci_I_write( bus_i, device_i, function_i, cap_pointer + 8, 32 + interrupt );
-                            mask_offset = 0xc;
-                        }
-                        if( n_0 & (( 1 << 8 ) << 16 )) // Per vector masking
-                            E_pci_I_write( bus_i, device_i, function_i, mask_offset, 0 );
-                        E_interrupt_S_external[interrupt] = &E_sata_I_interrupt;
-                        E_pci_I_write( bus_i, device_i, function_i, cap_pointer, n_0 | (( 1 << 0 ) << 16 )); // Włącza MSI.
-                        interrupt_set = yes;
-                        break;
-                    }
+){  if( !E_pci_S_kernel_found )
+    {   N32 rev_prog_sub_class = E_pci_I_read( bus_i, device_i, function_i, 8 );
+        N8 class = rev_prog_sub_class >> 24;
+        N8 subclass = ( rev_prog_sub_class >> 16 ) & 0xff;
+        N8 prog_if = ( rev_prog_sub_class >> 8 ) & 0xff;
+        E_font_I_print( "\nids=" );
+        E_font_I_print_hex(ids);
+        E_font_I_print_hex(class);
+        E_font_I_print_hex(subclass);
+        E_font_I_print_hex( prog_if );
+        if( class == E_pci_Z_header_Z_class_S_mass_storage
+        && subclass == E_pci_Z_header_Z_subclass_mass_storage_S_sata
+        )
+        {   N32 bist_24 = E_pci_I_read( bus_i, device_i, function_i, 0xc );
+            struct E_pci_Z_header_Z_bist *bist = ( struct E_pci_Z_header_Z_bist * )(( N8 * )&bist_24 + 3 );
+            if( bist->capable )
+            {   while( bist->start )
+                {   __asm__ volatile (
+                    "\n" "pause"
+                    );
+                    bist_24 = E_pci_I_read( bus_i, device_i, function_i, 0xc );
+                    bist = ( struct E_pci_Z_header_Z_bist * )(( N8 * )&bist_24 + 3 );
                 }
-                cap_pointer = ( n_0 >> 8 ) & 0xfc;
+                if( bist->completion_code )
+                    return 0;
             }
-            if( interrupt_set )
-            {   E_pci_I_write( bus_i, device_i, function_i, 4, ( command_status | ( 1 << 2 ) | ( 1 << 1 )) & ~( 1 << 10 )); // Włącza ‘bus mastering’, reakcję na dostęp do MMIO oraz przerwanie.
-                P sata_ahci_address = (P)(N)( E_pci_I_read( bus_i, device_i, function_i, 0x24 ) & ~0xf );
-                N r = E_sata_I_init( E_main_Z_p_I_to_virtual( sata_ahci_address ));
-                if( K_error(r)
-                && ~r
-                )
-                    return r;
-                E_pci_S_kernel_found = ~r;
+            N32 command_status = E_pci_I_read( bus_i, device_i, function_i, 4 );
+            if( command_status & (( 1 << 4 ) << 16 )) // Jest wskaźnik do New Capabilities.
+            {   B interrupt_set = no;
+                N8 cap_pointer = E_pci_I_read( bus_i, device_i, function_i, 0x34 ) & 0xfc;
+                while( cap_pointer )
+                {   N32 n_0 = E_pci_I_read( bus_i, device_i, function_i, cap_pointer );
+                    switch( n_0 & 0xff )
+                    { case 5: // MSI
+                        {   N8 interrupt = E_interrupt_R_free_external();
+                            if( !~interrupt )
+                                return ~0;
+                            N64 address = (N)E_main_Z_p_I_to_physical( E_main_S_kernel_args.local_apic_address );
+                            E_pci_I_write( bus_i, device_i, function_i, cap_pointer, n_0 & ~((( 7 << 4 ) | ( 1 << 0 )) << 16 )); // Wyłącza MSI i ustawia 1 wektor,
+                            N8 mask_offset;
+                            if( n_0 & (( 1 << 7 ) << 16 )) // 64‐bit address
+                            {   E_pci_I_write( bus_i, device_i, function_i, cap_pointer + 4, address & 0xffffffff );
+                                E_pci_I_write( bus_i, device_i, function_i, cap_pointer + 8, address >> 32 );
+                                E_pci_I_write( bus_i, device_i, function_i, cap_pointer + 0xc, 32 + interrupt );
+                                mask_offset = 0x10;
+                            }else
+                            {   E_pci_I_write( bus_i, device_i, function_i, cap_pointer + 4, address );
+                                E_pci_I_write( bus_i, device_i, function_i, cap_pointer + 8, 32 + interrupt );
+                                mask_offset = 0xc;
+                            }
+                            if( n_0 & (( 1 << 8 ) << 16 )) // Per vector masking
+                                E_pci_I_write( bus_i, device_i, function_i, mask_offset, 0 );
+                            E_interrupt_S_external[interrupt] = &E_sata_I_interrupt;
+                            E_pci_I_write( bus_i, device_i, function_i, cap_pointer, n_0 | (( 1 << 0 ) << 16 )); // Włącza MSI.
+                            interrupt_set = yes;
+                            break;
+                        }
+                    }
+                    cap_pointer = ( n_0 >> 8 ) & 0xfc;
+                }
+                if( interrupt_set )
+                {   E_pci_I_write( bus_i, device_i, function_i, 4, ( command_status | ( 1 << 2 ) | ( 1 << 1 )) & ~( 1 << 10 )); // Włącza ‘bus mastering’, reakcję na dostęp do MMIO oraz przerwanie.
+                    P sata_ahci_address = (P)(N)( E_pci_I_read( bus_i, device_i, function_i, 0x24 ) & ~0xf );
+                    N r = E_sata_I_init( E_main_Z_p_I_to_virtual( sata_ahci_address ));
+                    if( K_error(r)
+                    && ~r
+                    )
+                        return r;
+                    E_pci_S_kernel_found = ~r;
+                }
             }
         }
     }
