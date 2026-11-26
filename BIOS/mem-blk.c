@@ -984,20 +984,132 @@ E_mem_Q_blk_Q_table_M_from_free( N *allocated_or_table_i
         N l_ = ~0;
         N i_found;
         struct E_mem_Q_blk_Z_free *free_p = (P)E_main_S_kernel_args.mem_blk.allocated[ E_main_S_kernel_args.mem_blk.free_id ].p;
-        for_n( free_i, E_main_S_kernel_args.mem_blk.allocated[ E_main_S_kernel_args.mem_blk.free_id ].n ) // Szukanie wolnego bloku na całą tablicę.
-        {   p_1 = E_simple_Z_p_I_align_up_to_v2( free_p[ free_i ].p, l_align );
-            if( !E_simple_T_add_overflow( p_1 - free_p[ free_i ].p, l_1 )
-            && free_p[ free_i ].l >= ( p_1 - free_p[ free_i ].p ) + l_1
-            && free_p[ free_i ].l < l_
+        struct E_mem_Q_blk_Z_free free_p_;
+        N free_n = E_mem_Q_blk_Q_sys_table_R_last( E_main_S_kernel_args.mem_blk.free_id, (Pc)&free_p_.p - (Pc)&free_p_ ) + 1;
+        for_n( free_i, free_n ) // Szukanie najmniejszego wolnego bloku na całą tablicę na początku lub końcu.
+        {   Pc p_ = E_simple_Z_p_I_align_up_to_v2( free_p[ free_i ].p, l_align );
+            if( E_simple_T_add_overflow( p_ - free_p[ free_i ].p, l_1 )
+            || free_p[ free_i ].l < ( p_ - free_p[ free_i ].p ) + l_1
+            || free_p[ free_i ].l >= l_
             )
-            {   l_ = free_p[ free_i ].l;
-                i_found = free_i;
-                if( l_ == ( p_1 - free_p[ free_i ].p ) + l_1 )
+                continue;
+            N l_1_ = l_1;
+            Pc p__ = p_;
+            B b = no;
+            O{  struct E_main_Z_memory_map_entry *memory_map = E_main_Z_memory_table_S;
+                while( memory_map != (P)E_main_Z_memory_table_S_end )
+                {   if( (N)p_ >= memory_map->virtual_start
+                    && (N)p_ < memory_map->virtual_start + memory_map->size
+                    )
+                        break;
+                    memory_map++;
+                }
+                if( memory_map->physical_start + (N)p__ - memory_map->virtual_start < 0x100000000UL )
+                {   p_ = E_simple_Z_p_I_align_down_to_v2( free_p[ free_i ].p + free_p[ free_i ].l - l_1, l_align );
+                    if( p_ < free_p[ free_i ].p )
+                        continue;
+                    if( p_ <= p__ )
+                    {   b = yes;
+                        break;
+                    }
+                    p__ = p_;
+                    O{  memory_map = E_main_Z_memory_table_S;
+                        while( memory_map != (P)E_main_Z_memory_table_S_end )
+                        {   if( (N)p_ >= memory_map->virtual_start
+                            && (N)p_ < memory_map->virtual_start + memory_map->size
+                            )
+                                break;
+                            memory_map++;
+                        }
+                        if( memory_map->physical_start + (N)p__ - memory_map->virtual_start < 0x100000000UL )
+                        {   b = yes;
+                            break;
+                        }
+                        if( (N)p__ + l_1_ > memory_map->virtual_start + memory_map->size )
+                        {   l_1_ = memory_map->virtual_start + memory_map->size - (N)p__;
+                            p__ = (P)( memory_map->virtual_start + memory_map->size );
+                        }else
+                            break;
+                    }
+                    if(b)
+                        break;
+                }
+                if( (N)p__ + l_1_ > memory_map->virtual_start + memory_map->size )
+                {   l_1_ = memory_map->virtual_start + memory_map->size - (N)p__;
+                    p__ = (P)( memory_map->virtual_start + memory_map->size );
+                }else
                     break;
             }
+            if(b)
+                continue;
+            l_ = free_p[ free_i ].l;
+            i_found = free_i;
+            p_1 = p_;
+            if( l_ == ( p_ - free_p[ free_i ].p ) + l_1 )
+                break;
         }
         if( !~l_ )
-            return 0;
+        {   for_n( free_i, free_n ) // Szukanie najmniejszego wolnego bloku na całą tablicę w środku.
+            {   Pc p_ = E_simple_Z_p_I_align_up_to_v2( free_p[ free_i ].p, l_align );
+                if( E_simple_T_add_overflow( p_ - free_p[ free_i ].p, l_1 )
+                || free_p[ free_i ].l < ( p_ - free_p[ free_i ].p ) + l_1
+                || free_p[ free_i ].l >= l_
+                )
+                    continue;
+                B b = no;
+                O{  struct E_main_Z_memory_map_entry *memory_map = E_main_Z_memory_table_S;
+                    while( memory_map != (P)E_main_Z_memory_table_S_end )
+                    {   if( (N)p_ >= memory_map->virtual_start
+                        && (N)p_ < memory_map->virtual_start + memory_map->size
+                        )
+                            break;
+                        memory_map++;
+                    }
+                    if( memory_map->physical_start + (N)p_ - memory_map->virtual_start < 0x100000000UL )
+                    {   if( memory_map->physical_start + memory_map->size - J_min( l_1, memory_map->size ) < 0x100000000UL )
+                            goto Cont;
+                        p_ = (P)E_simple_Z_n_I_align_up_to_v2( memory_map->virtual_start + 0x100000000UL - memory_map->physical_start, l_align );
+                        if( E_simple_T_add_overflow( (N)p_, l_1 )
+                        || free_p[ free_i ].l < ( p_ - free_p[ free_i ].p ) + l_1
+                        || free_p[ free_i ].l >= l_
+                        )
+                        {   b = yes;
+                            break;
+                        }
+                    }
+                    if( (N)p_ + l_1 <= memory_map->virtual_start + memory_map->size )
+                        break;
+Cont:               p_ = E_simple_Z_p_I_align_up_to_v2( memory_map->virtual_start + memory_map->size, l_align );
+                    if( E_simple_T_add_overflow( p_ - free_p[ free_i ].p, l_1 )
+                    || free_p[ free_i ].l < ( p_ - free_p[ free_i ].p ) + l_1
+                    )
+                    {   b = yes;
+                        break;
+                    }
+                }
+                if(b)
+                    continue;
+                l_ = free_p[ free_i ].l;
+                i_found = free_i;
+                p_1 = p_;
+            }
+            if( !~l_ )
+            {   for_n( free_i, free_n ) // Szukanie wolnego bloku na całą tablicę.
+                {   p_1 = E_simple_Z_p_I_align_up_to_v2( free_p[ free_i ].p, l_align );
+                    if( !E_simple_T_add_overflow( p_1 - free_p[ free_i ].p, l_1 )
+                    && free_p[ free_i ].l >= ( p_1 - free_p[ free_i ].p ) + l_1
+                    && free_p[ free_i ].l < l_
+                    )
+                    {   l_ = free_p[ free_i ].l;
+                        i_found = free_i;
+                        if( l_ == ( p_1 - free_p[ free_i ].p ) + l_1 )
+                            break;
+                    }
+                }
+                if( !~l_ )
+                    return 0;
+            }
+        }
         Pc old_free_p = free_p[ i_found ].p;
         p_1 = E_simple_Z_p_I_align_up_to_v2( old_free_p, l_align );
         free_p[ i_found ].l -= ( p_1 - old_free_p ) + l_1;
@@ -1170,8 +1282,6 @@ E_mem_Q_blk_Z_single_memory_Q_table_M_from_free( N *allocated_or_table_i
                 l_ = free_p[ free_i ].l;
                 i_found = free_i;
                 p_1 = p_;
-                if( l_ == ( p_ - free_p[ free_i ].p ) + l_1 )
-                    break;
             }
             if( !~l_ )
                 return 0;
@@ -1257,12 +1367,16 @@ E_mem_Q_blk_Z_single_memory_32_Q_table_M_from_free( N *allocated_or_table_i
                     break;
                 memory_map++;
             }
-            if( memory_map->physical_start + l_1 > 0x100000000UL
+            if( memory_map->physical_start + (N)p_ - memory_map->virtual_start + l_1 > 0x100000000UL
             || (N)p_ + l_1 > memory_map->virtual_start + memory_map->size
             )
-            {   p_ = E_simple_Z_p_I_align_down_to_v2( free_p[ free_i ].p + free_p[ free_i ].l - l_1, l_align );
-                if( p_ < free_p[ free_i ].p )
+            {   Pc p__ = E_simple_Z_p_I_align_down_to_v2( free_p[ free_i ].p + free_p[ free_i ].l - l_1, l_align );
+                if( p__ < free_p[ free_i ].p
+                || ( memory_map->physical_start + (N)p_ - memory_map->virtual_start + l_1 > 0x100000000UL
+                  && p__ < p_ + l_1
+                ))
                     continue;
+                p_ = p__;
                 memory_map = E_main_Z_memory_table_S;
                 while( memory_map != (P)E_main_Z_memory_table_S_end )
                 {   if( (N)p_ >= memory_map->virtual_start
@@ -1271,7 +1385,7 @@ E_mem_Q_blk_Z_single_memory_32_Q_table_M_from_free( N *allocated_or_table_i
                         break;
                     memory_map++;
                 }
-                if( memory_map->physical_start + l_1 > 0x100000000UL
+                if( memory_map->physical_start + (N)p_ - memory_map->virtual_start + l_1 > 0x100000000UL
                 || (N)p_ + l_1 > memory_map->virtual_start + memory_map->size
                 )
                     continue;
@@ -1299,7 +1413,7 @@ E_mem_Q_blk_Z_single_memory_32_Q_table_M_from_free( N *allocated_or_table_i
                             break;
                         memory_map++;
                     }
-                    if( memory_map->physical_start + l_1 <= 0x100000000UL
+                    if( memory_map->physical_start + (N)p_ - memory_map->   virtual_start + l_1 <= 0x100000000UL
                     || (N)p_ + l_1 <= memory_map->virtual_start + memory_map->size
                     )
                         break;
@@ -1316,8 +1430,6 @@ E_mem_Q_blk_Z_single_memory_32_Q_table_M_from_free( N *allocated_or_table_i
                 l_ = free_p[ free_i ].l;
                 i_found = free_i;
                 p_1 = p_;
-                if( l_ == ( p_ - free_p[ free_i ].p ) + l_1 )
-                    break;
             }
             if( !~l_ )
                 return 0;
